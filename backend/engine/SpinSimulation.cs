@@ -3,7 +3,6 @@ namespace backend.engine;
 using backend.engine.domain;
 using backend.engine.config;
 using backend.dtos;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 
 /// <summary>
 /// Holds the running state of a single spin. Create a new instance per spin.
@@ -17,7 +16,7 @@ public class SpinSimulation
     private readonly Dictionary<Color, int> pPlacements = [];
     private readonly List<List<Step>> pWalks = [];
     private readonly List<Symbol> symbolReel = [];
-    private readonly Dictionary<Color, int> diamondLevels = new ()
+    private readonly Dictionary<Color, int> diamondLevels = new()
     {
         {Color.Blue, 1},
         {Color.Green, 1},
@@ -61,7 +60,7 @@ public class SpinSimulation
             Symbol symbol = random.Next(100) switch
             {
                 > 90 => new Multiplier(),
-                _ => CreateDiamond(),
+                _ => new Diamond(colors[random.Next(colors.Length)]),
             };
 
             board[tile] = symbol;
@@ -131,38 +130,32 @@ public class SpinSimulation
         while (stack.Count != 0)
         {
             int curTile = stack.Pop();
-
             foreach (int adjTile in Adjacent(curTile))
             {
-                // && !walk.Any(step => step.Tile == adjTile)) // O(n) lookup, but n is small
-
-                Step step = null!;
-
-                switch (board[adjTile])
-                {   
-                    case Symbol when walk.Any(step => step.Tile == adjTile):
-                        break;
-                    case Diamond d when d.Color == color:
-                        decimal effectiveMulti = baseMulti * d.Level;
-                        decimal payout = effectiveMulti * bet;
-                        step = new(adjTile, payout);
-                        break;
-                    case Multiplier m:
-                        step = new (adjTile, 0);
-                        diamondLevels[color] = Math.Min(diamondLevels[color] + 1, 4);
-                        break;
-                    default:
-                        break;
+                // Compute Step 
+                Symbol symbol = board[adjTile];
+                Step? step = symbol switch
+                {
+                    Diamond d when d.Color == color => new(adjTile, baseMulti * diamondLevels[color] * bet),
+                    Multiplier => new(adjTile, 0),
+                    _ => null,
                 };
 
                 if (step is null) continue;
+                board[adjTile] = Empty.Instance; // Guaranteed side-effect
+
+                // Handle symbol specific side-effects
+                switch (symbol)
+                {
+                    case Multiplier:
+                        diamondLevels[color] = Math.Min(diamondLevels[color] + 1, GameConfig.maxDiamondLevel);
+                        break;
+                }
 
                 walk.Add(step);
                 stack.Push(adjTile);
             }
         }
-
-        foreach (Step step in walk) board[step.Tile] = Empty.Instance;
 
         int endTile = walk.Last().Tile;
         pPlacements[color] = endTile;
@@ -181,11 +174,5 @@ public class SpinSimulation
         if (tile < size - width) yield return tile + width; // down
         if (xCoord > 0) yield return tile - 1;              // left
         if (xCoord < width - 1) yield return tile + 1;      // right
-    }
-
-    private Diamond CreateDiamond()
-    {
-        Color color = colors[random.Next(colors.Length)];
-        return new Diamond(color, diamondLevels[color]);
     }
 }

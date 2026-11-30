@@ -19,13 +19,12 @@ public sealed record Empty : Symbol
     }
 }
 
-public record Diamond(Color Color, int Level) : Symbol
+public record Diamond(Color Color) : Symbol
 {
     public Color Color { get; set; } = Color;
-    public int Level { get; set; } = Level;
     public override string Name
     {
-        get => $"d_{GameConfig.colorString[Color]}_{Level}";
+        get => $"d_{GameConfig.colorString[Color]}";
         set { }
     }
 }
