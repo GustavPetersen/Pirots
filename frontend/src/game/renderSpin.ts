@@ -4,6 +4,7 @@ import gsap from "gsap";
 import { CustomEase } from "gsap/CustomEase";
 import { CustomBounce } from "gsap/CustomBounce";
 import { BOARD_WIDTH, BOARD_HEIGHT, sleep, getSymbolTexture, PRISONERS, } from "../utils/constants";
+import { spawnTrail, trailColor } from "./effects/trail";
 
 export async function renderSpin(stage: Container, spinResult: SpinResult) {
     const ms = 600;
@@ -92,9 +93,21 @@ async function slide(stage: Container, symbol: SlotSymbol, from: { x: number, y:
     sprite.anchor.set(0.5);
     sprite.setSize(target.width, target.height);
     sprite.position.set(from.x, from.y);
-    stage.getChildByLabel("board")!.addChildAt(sprite, 1);
+    const boardContainer = stage.getChildByLabel("board")!;
+    boardContainer.addChildAt(sprite, boardContainer.children.length - 1);
+    const color = trailColor(symbol);
+    let last = { x: sprite.x, y: sprite.y };
 
-    await gsap.to(sprite, { ...tileCenter(stage, to), duration: ms / 1000, ...vars });
+    await gsap.to(sprite, {
+        ...tileCenter(stage, to),
+        duration: ms / 1000,
+        ...vars,
+        onUpdate: () => {
+            if (color === undefined || Math.hypot(sprite.x - last.x, sprite.y - last.y) < 2) return;
+            last = { x: sprite.x, y: sprite.y };
+            spawnTrail(boardContainer, sprite, color, 0.6);
+        },
+    });
 
     setTexture(target, sprite.texture);
     sprite.destroy();

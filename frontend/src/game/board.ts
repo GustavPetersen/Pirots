@@ -1,4 +1,4 @@
-import { Container, Sprite } from "pixi.js";
+import { Container, RenderLayer, Sprite } from "pixi.js";
 import gsap from "gsap";
 
 type TileStyle = {
@@ -31,6 +31,7 @@ export function createBoard(x: number, y: number, tileSize: number, gridSize: nu
     const board = new Container({ label: "board" });
     const middleTiles = new Container({ label: "middleTiles" });
     const edgeTiles = new Container({ label: "edgeTiles" });
+    const symbolLayer = new RenderLayer();
     const last = gridSize - 1;
 
     for (let row = 0; row < gridSize; row++) {
@@ -55,6 +56,7 @@ export function createBoard(x: number, y: number, tileSize: number, gridSize: nu
                 tileFg.setSize(tileSize * 0.8);
                 tileFg.position.set(tileSize / 2, tileSize / 2);
                 tile.addChild(tileFg);
+                symbolLayer.attach(tileFg);
 
                 tileFg.rotation = -0.06;
                 gsap.to(tileFg, { rotation: 0.06, duration: 1 + Math.random(), delay: Math.random(), ease: "sine.inOut", yoyo: true, repeat: -1 });
@@ -65,7 +67,7 @@ export function createBoard(x: number, y: number, tileSize: number, gridSize: nu
         }
     }
 
-    board.addChild(middleTiles, edgeTiles);
+    board.addChild(middleTiles, symbolLayer, edgeTiles);
     board.pivot.set((gridSize * tileSize) / 2, (gridSize * tileSize) / 2);
     board.position.set(x, y);
 
