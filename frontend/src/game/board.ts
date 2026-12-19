@@ -1,4 +1,5 @@
 import { Container, Sprite } from "pixi.js";
+import gsap from "gsap";
 
 type TileStyle = {
     texture: string;
@@ -54,6 +55,10 @@ export function createBoard(x: number, y: number, tileSize: number, gridSize: nu
                 tileFg.setSize(tileSize * 0.8);
                 tileFg.position.set(tileSize / 2, tileSize / 2);
                 tile.addChild(tileFg);
+
+                tileFg.rotation = -0.06;
+                gsap.to(tileFg, { rotation: 0.06, duration: 1 + Math.random(), delay: Math.random(), ease: "sine.inOut", yoyo: true, repeat: -1 });
+                tileFg.on("destroyed", () => gsap.killTweensOf(tileFg));
             }
 
             (isMiddle ? middleTiles : edgeTiles).addChild(tile);

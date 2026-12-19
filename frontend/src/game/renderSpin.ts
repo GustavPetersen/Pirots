@@ -1,6 +1,8 @@
 import { type SpinResult, type SlotSymbol, } from "../utils/types";
 import { Container, Sprite, Text, Texture } from "pixi.js";
 import gsap from "gsap";
+import { CustomEase } from "gsap/CustomEase";
+import { CustomBounce } from "gsap/CustomBounce";
 import { BOARD_WIDTH, BOARD_HEIGHT, sleep, getSymbolTexture, PRISONERS, } from "../utils/constants";
 
 export async function renderSpin(stage: Container, spinResult: SpinResult) {
@@ -12,6 +14,7 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
     const sprites = board.map((_, i) => getSpriteAtTile(stage, i));
     const dropHeight = (tileCenter(stage, BOARD_WIDTH).y - tileCenter(stage, 0).y) * BOARD_HEIGHT;
     let firstFill = true;
+    let falls: Promise<void>[] = [];
 
     await gsap.to(sprites, { alpha: 0, duration: ms / 1000 });
 
@@ -22,10 +25,10 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
             if (symbol === "empty") {
                 board[i] = spinResult.symbolReel.popFront()!;
                 const c = tileCenter(stage, i);
-                if (!firstFill) refills.push(slide(stage, board[i], { x: c.x, y: c.y - dropHeight }, i, ms));
+                if (!firstFill) refills.push(slide(stage, board[i], { x: c.x, y: c.y - dropHeight }, i, ms, dropVars(i)));
             }
         });
-        await Promise.all(refills);
+        await Promise.all([...falls, ...refills]);
         firstFill = false;
 
         gsap.to(sprites, { alpha: 1, duration: ms / 1000 });
@@ -56,7 +59,7 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
         await sleep(ms);
 
         // Push symbols down
-        const falls: Promise<void>[] = [];
+        falls = [];
         for (var tile = board.length - BOARD_WIDTH - 1; tile >= 0; tile--) {
             var downTile = tile;
             while ((downTile += BOARD_WIDTH) < board.length && board[downTile] === "empty") { }
@@ -65,15 +68,15 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
             if (downTile === tile) continue;
 
             setTexture(getSpriteAtTile(stage, tile), getSymbolTexture("empty"));
-            falls.push(slide(stage, board[tile], tileCenter(stage, tile), downTile, ms));
+            falls.push(slide(stage, board[tile], tileCenter(stage, tile), downTile, ms, dropVars(downTile)));
 
             board[downTile] = board[tile];
             board[tile] = "empty";
         }
-        await Promise.all(falls);
-
-        await drawBoard(stage, board, ms);
     }
+
+    await Promise.all(falls);
+    await drawBoard(stage, board, ms);
 }
 
 async function drawBoard(stage: Container, board: SlotSymbol[], ms: number) {
@@ -83,7 +86,7 @@ async function drawBoard(stage: Container, board: SlotSymbol[], ms: number) {
     await sleep(ms);
 }
 
-async function slide(stage: Container, symbol: SlotSymbol, from: { x: number, y: number }, to: number, ms: number) {
+async function slide(stage: Container, symbol: SlotSymbol, from: { x: number, y: number }, to: number, ms: number, vars: gsap.TweenVars = {}) {
     const target = getSpriteAtTile(stage, to);
     const sprite = new Sprite(getSymbolTexture(symbol));
     sprite.anchor.set(0.5);
@@ -91,10 +94,17 @@ async function slide(stage: Container, symbol: SlotSymbol, from: { x: number, y:
     sprite.position.set(from.x, from.y);
     stage.getChildByLabel("board")!.addChildAt(sprite, 1);
 
-    await gsap.to(sprite, { ...tileCenter(stage, to), duration: ms / 1000 });
+    await gsap.to(sprite, { ...tileCenter(stage, to), duration: ms / 1000, ...vars });
 
     setTexture(target, sprite.texture);
     sprite.destroy();
+}
+
+gsap.registerPlugin(CustomEase, CustomBounce);
+CustomBounce.create("softBounce", { strength: 0.4 });
+
+function dropVars(tile: number): gsap.TweenVars {
+    return { ease: "softBounce", delay: (tile % BOARD_WIDTH) * 0.05, duration: 0.9 };
 }
 
 function setTexture(sprite: Sprite, texture: Texture) {
