@@ -67,7 +67,7 @@ export function createBoard(x: number, y: number, tileSize: number, gridSize: nu
         }
     }
 
-    board.addChild(middleTiles, symbolLayer, edgeTiles);
+    board.addChild(middleTiles, symbolLayer, new Container({ label: "particles" }), edgeTiles);
     board.pivot.set((gridSize * tileSize) / 2, (gridSize * tileSize) / 2);
     board.position.set(x, y);
 

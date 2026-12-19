@@ -5,6 +5,7 @@ import { CustomEase } from "gsap/CustomEase";
 import { CustomBounce } from "gsap/CustomBounce";
 import { BOARD_WIDTH, BOARD_HEIGHT, sleep, getSymbolTexture, PRISONERS, } from "../utils/constants";
 import { spawnTrail, trailColor } from "./effects/trail";
+import { particleColor, spawnBurst } from "./effects/particle";
 
 export async function renderSpin(stage: Container, spinResult: SpinResult) {
     const ms = 600;
@@ -16,6 +17,7 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
     const dropHeight = (tileCenter(stage, BOARD_WIDTH).y - tileCenter(stage, 0).y) * BOARD_HEIGHT;
     let firstFill = true;
     let falls: Promise<void>[] = [];
+    
 
     await gsap.to(sprites, { alpha: 0, duration: ms / 1000 });
 
@@ -52,6 +54,11 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
                 await slide(stage, pSymbol, tileCenter(stage, prevStep.tile), curStep.tile, ms);
                 board[curStep.tile] = pSymbol;
 
+                const particles = stage.getChildByLabel("board")!.getChildByLabel("particles")!;
+                const diamond = getSymbolTexture(pSymbol.replace("p_", "d_") as SlotSymbol);
+                const { x, y } = tileCenter(stage, curStep.tile);
+                spawnBurst(particles, diamond, x, y, particleColor(pSymbol));
+                
                 const curPayoutLabel = payoutLabel.text;
                 const updatedPayoutLabel = Number(curPayoutLabel.split(" ")[1]) + curStep.payout;
                 payoutLabel.text = "Payout: " + updatedPayoutLabel.toFixed(2);
@@ -94,7 +101,7 @@ async function slide(stage: Container, symbol: SlotSymbol, from: { x: number, y:
     sprite.setSize(target.width, target.height);
     sprite.position.set(from.x, from.y);
     const boardContainer = stage.getChildByLabel("board")!;
-    boardContainer.addChildAt(sprite, boardContainer.children.length - 1);
+    boardContainer.addChildAt(sprite, boardContainer.getChildIndex(boardContainer.getChildByLabel("particles")!)); 
     const color = trailColor(symbol);
     let last = { x: sprite.x, y: sprite.y };
 
@@ -105,7 +112,7 @@ async function slide(stage: Container, symbol: SlotSymbol, from: { x: number, y:
         onUpdate: () => {
             if (color === undefined || Math.hypot(sprite.x - last.x, sprite.y - last.y) < 2) return;
             last = { x: sprite.x, y: sprite.y };
-            spawnTrail(boardContainer, sprite, color, 0.6);
+            spawnTrail(boardContainer, sprite, color, 0.5);
         },
     });
 
