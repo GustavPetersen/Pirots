@@ -1,5 +1,5 @@
 import { type SpinResult, type SlotSymbol, } from "../utils/types";
-import { Container, Sprite, Text } from "pixi.js";
+import { Container, Sprite, Text, Texture } from "pixi.js";
 import gsap from "gsap";
 import { BOARD_WIDTH, BOARD_HEIGHT, sleep, getSymbolTexture, PRISONERS, } from "../utils/constants";
 
@@ -43,7 +43,7 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
                 const prevStep = walk[i - 1];
                 const curStep = walk[i];
 
-                getSpriteAtTile(stage, prevStep.tile).texture = emptyTexture;
+                setTexture(getSpriteAtTile(stage, prevStep.tile), emptyTexture);
                 board[prevStep.tile] = "empty";
                 await slide(stage, pSymbol, tileCenter(stage, prevStep.tile), curStep.tile, ms);
                 board[curStep.tile] = pSymbol;
@@ -64,7 +64,7 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
 
             if (downTile === tile) continue;
 
-            getSpriteAtTile(stage, tile).texture = getSymbolTexture("empty");
+            setTexture(getSpriteAtTile(stage, tile), getSymbolTexture("empty"));
             falls.push(slide(stage, board[tile], tileCenter(stage, tile), downTile, ms));
 
             board[downTile] = board[tile];
@@ -78,7 +78,7 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
 
 async function drawBoard(stage: Container, board: SlotSymbol[], ms: number) {
     board.forEach((symbol, i) => {
-        getSpriteAtTile(stage, i).texture = getSymbolTexture(symbol);
+        setTexture(getSpriteAtTile(stage, i), getSymbolTexture(symbol));
     });
     await sleep(ms);
 }
@@ -87,14 +87,20 @@ async function slide(stage: Container, symbol: SlotSymbol, from: { x: number, y:
     const target = getSpriteAtTile(stage, to);
     const sprite = new Sprite(getSymbolTexture(symbol));
     sprite.anchor.set(0.5);
-    sprite.scale.copyFrom(target.scale);
+    sprite.setSize(target.width, target.height);
     sprite.position.set(from.x, from.y);
     stage.getChildByLabel("board")!.addChildAt(sprite, 1);
 
     await gsap.to(sprite, { ...tileCenter(stage, to), duration: ms / 1000 });
 
-    target.texture = sprite.texture;
+    setTexture(target, sprite.texture);
     sprite.destroy();
+}
+
+function setTexture(sprite: Sprite, texture: Texture) {
+    const { width, height } = sprite;
+    sprite.texture = texture;
+    sprite.setSize(width, height);
 }
 
 function tileCenter(stage: Container, idx: number) {
