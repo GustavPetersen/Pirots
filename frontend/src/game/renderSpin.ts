@@ -1,19 +1,34 @@
 import { type SpinResult, type SlotSymbol, } from "../utils/types";
 import { Container, Sprite, Text } from "pixi.js";
+import gsap from "gsap";
 import { BOARD_WIDTH, BOARD_HEIGHT, sleep, getSymbolTexture, PRISONERS, } from "../utils/constants";
 
 export async function renderSpin(stage: Container, spinResult: SpinResult) {
-    const ms = 700;
+    const ms = 600;
     const board: SlotSymbol[] = new Array(BOARD_WIDTH * BOARD_HEIGHT).fill("empty");
     const payoutLabel = stage.getChildByLabel("payoutLabel")! as Text;
     payoutLabel.text = "Payout: 0";
 
+    const sprites = board.map((_, i) => getSpriteAtTile(stage, i));
+    const dropHeight = (tileCenter(stage, BOARD_WIDTH).y - tileCenter(stage, 0).y) * BOARD_HEIGHT;
+    let firstFill = true;
+
+    await gsap.to(sprites, { alpha: 0, duration: ms / 1000 });
+
     while (!spinResult.symbolReel.isEmpty()) {
         // Fill board
+        const refills: Promise<void>[] = [];
         board.forEach((symbol, i) => {
-            if (symbol === "empty") board[i] = spinResult.symbolReel.popFront()!;
+            if (symbol === "empty") {
+                board[i] = spinResult.symbolReel.popFront()!;
+                const c = tileCenter(stage, i);
+                if (!firstFill) refills.push(slide(stage, board[i], { x: c.x, y: c.y - dropHeight }, i, ms));
+            }
         });
+        await Promise.all(refills);
+        firstFill = false;
 
+        gsap.to(sprites, { alpha: 1, duration: ms / 1000 });
         await drawBoard(stage, board, ms);
 
         // Walk prisoners
@@ -22,7 +37,6 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
             const startTile = walk[0].tile;
             const pSymbol = board[startTile];
 
-            const pTexture = getSymbolTexture(pSymbol);
             const emptyTexture = getSymbolTexture("empty");
 
             for (var i = 1; i < walk.length; i++) {
@@ -31,19 +45,18 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
 
                 getSpriteAtTile(stage, prevStep.tile).texture = emptyTexture;
                 board[prevStep.tile] = "empty";
-                getSpriteAtTile(stage, curStep.tile).texture = pTexture;
+                await slide(stage, pSymbol, tileCenter(stage, prevStep.tile), curStep.tile, ms);
                 board[curStep.tile] = pSymbol;
 
                 const curPayoutLabel = payoutLabel.text;
                 const updatedPayoutLabel = Number(curPayoutLabel.split(" ")[1]) + curStep.payout;
                 payoutLabel.text = "Payout: " + updatedPayoutLabel.toFixed(2);
-
-                await sleep(ms);
             }
         }
         await sleep(ms);
 
         // Push symbols down
+        const falls: Promise<void>[] = [];
         for (var tile = board.length - BOARD_WIDTH - 1; tile >= 0; tile--) {
             var downTile = tile;
             while ((downTile += BOARD_WIDTH) < board.length && board[downTile] === "empty") { }
@@ -51,9 +64,13 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
 
             if (downTile === tile) continue;
 
+            getSpriteAtTile(stage, tile).texture = getSymbolTexture("empty");
+            falls.push(slide(stage, board[tile], tileCenter(stage, tile), downTile, ms));
+
             board[downTile] = board[tile];
             board[tile] = "empty";
         }
+        await Promise.all(falls);
 
         await drawBoard(stage, board, ms);
     }
@@ -64,6 +81,25 @@ async function drawBoard(stage: Container, board: SlotSymbol[], ms: number) {
         getSpriteAtTile(stage, i).texture = getSymbolTexture(symbol);
     });
     await sleep(ms);
+}
+
+async function slide(stage: Container, symbol: SlotSymbol, from: { x: number, y: number }, to: number, ms: number) {
+    const target = getSpriteAtTile(stage, to);
+    const sprite = new Sprite(getSymbolTexture(symbol));
+    sprite.anchor.set(0.5);
+    sprite.scale.copyFrom(target.scale);
+    sprite.position.set(from.x, from.y);
+    stage.getChildByLabel("board")!.addChildAt(sprite, 1);
+
+    await gsap.to(sprite, { ...tileCenter(stage, to), duration: ms / 1000 });
+
+    target.texture = sprite.texture;
+    sprite.destroy();
+}
+
+function tileCenter(stage: Container, idx: number) {
+    const sprite = getSpriteAtTile(stage, idx);
+    return { x: sprite.parent!.x + sprite.x, y: sprite.parent!.y + sprite.y };
 }
 
 function getSpriteAtTile(stage: Container, idx: number): Sprite {
