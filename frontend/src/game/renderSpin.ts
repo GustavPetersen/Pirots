@@ -51,7 +51,7 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
 
                 setTexture(getSpriteAtTile(stage, prevStep.tile), emptyTexture);
                 board[prevStep.tile] = "empty";
-                await slide(stage, pSymbol, tileCenter(stage, prevStep.tile), curStep.tile, ms);
+                await slide(stage, pSymbol, tileCenter(stage, prevStep.tile), curStep.tile, ms, {}, true);
                 board[curStep.tile] = pSymbol;
 
                 const particles = stage.getChildByLabel("board")!.getChildByLabel("particles")!;
@@ -94,12 +94,16 @@ async function drawBoard(stage: Container, board: SlotSymbol[], ms: number) {
     await sleep(ms);
 }
 
-async function slide(stage: Container, symbol: SlotSymbol, from: { x: number, y: number }, to: number, ms: number, vars: gsap.TweenVars = {}) {
+async function slide(stage: Container, symbol: SlotSymbol, from: { x: number, y: number }, to: number, ms: number, vars: gsap.TweenVars = {}, walking = false) {
     const target = getSpriteAtTile(stage, to);
-    const sprite = new Sprite(getSymbolTexture(symbol));
+    const sprite = new Sprite(walking ? Texture.from(`${symbol}_walk`) : getSymbolTexture(symbol));
     sprite.anchor.set(0.5);
     sprite.setSize(target.width, target.height);
     sprite.position.set(from.x, from.y);
+    if (walking) {
+        const dest = tileCenter(stage, to);
+        sprite.rotation = Math.atan2(dest.y - from.y, dest.x - from.x) + Math.PI / 2; // walk sprites face up
+    }
     const boardContainer = stage.getChildByLabel("board")!;
     boardContainer.addChildAt(sprite, boardContainer.getChildIndex(boardContainer.getChildByLabel("particles")!)); 
     const color = trailColor(symbol);
@@ -116,7 +120,7 @@ async function slide(stage: Container, symbol: SlotSymbol, from: { x: number, y:
         },
     });
 
-    setTexture(target, sprite.texture);
+    setTexture(target, getSymbolTexture(symbol));
     sprite.destroy();
 }
 

@@ -43,6 +43,10 @@ export default async function createStage(container: HTMLElement, queryClient: Q
         { alias: "p_blue", src: "slots_prisoner_blue.png" },
         { alias: "p_orange", src: "slots_prisoner_orange.png" },
         { alias: "p_red", src: "slots_prisoner_red.png" },
+        { alias: "p_green_walk", src: "slots_prisoner_green_walk.png" },
+        { alias: "p_blue_walk", src: "slots_prisoner_blue_walk.png" },
+        { alias: "p_orange_walk", src: "slots_prisoner_orange_walk.png" },
+        { alias: "p_red_walk", src: "slots_prisoner_red_walk.png" },
         { alias: "empty", src: "transparent.png" },
         { alias: "pirots", src: "pirots_logo_650.png" },
     ]);

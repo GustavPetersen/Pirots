@@ -18,6 +18,7 @@ export function spawnTrail(parent: Container, sprite: Sprite, color: number, dur
     ghost.anchor.copyFrom(sprite.anchor);
     ghost.scale.copyFrom(sprite.scale);
     ghost.position.copyFrom(sprite.position);
+    ghost.rotation = sprite.rotation;
     ghost.tint = color;
     ghost.alpha = 0.5;
     ghost.blendMode = "add";
