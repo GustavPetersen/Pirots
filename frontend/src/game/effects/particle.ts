@@ -21,7 +21,7 @@ export function spawnBurst(parent: Container, texture: Texture, x: number, y: nu
         blendMode: "add",
         dynamicProperties: {
             position: true,
-            vertex: true, // scale
+            vertex: true,
         },
     });
     parent.addChild(container);

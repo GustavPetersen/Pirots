@@ -24,7 +24,6 @@ export async function breakIn(board: Container, prisoners: Sprite[], diamonds: S
         .from(prisoners.map(s => s.scale), { x: 0, y: 0, duration: 0.35, ease: "back.out(2.5)", stagger: 0.12 }, 0)
         .to(darkness, { alpha: 0, duration: 0.3 }, 0.7)
         .from(diamonds.map(s => s.scale), { x: 0, y: 0, duration: 0.35, ease: "back.out(2)", stagger: { amount: 0.4, from: "random" } }, 0.7);
-    gsap.set([...prisoners, ...diamonds], { alpha: 1 }); // everything is at scale 0 now, so nothing shows yet
-
+    gsap.set([...prisoners, ...diamonds], { alpha: 1 });
     await timeline;
 }

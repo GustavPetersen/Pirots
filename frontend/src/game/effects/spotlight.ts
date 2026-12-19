@@ -3,8 +3,7 @@ import gsap from "gsap";
 
 export function createSpotlights(boardSize: number, tileSize: number): Container {
     const lights = new Container({ label: "spotlights" });
-    lights.filters = [new BlurFilter({ strength: 12, blendMode: "add" })]; // soft edges
-    const near = tileSize / 2;
+    lights.filters = [new BlurFilter({ strength: 12, blendMode: "add" })];    const near = tileSize / 2;
     const far = boardSize - near;
     const length = boardSize * 0.5;
 

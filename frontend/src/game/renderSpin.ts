@@ -10,6 +10,8 @@ import { breakIn, lightsOut } from "./effects/intro";
 
 export async function renderSpin(stage: Container, spinResult: SpinResult) {
     const ms = 600;
+    const walkMs = 250;
+    const prisonerDelay = 400;
     const board: SlotSymbol[] = new Array(BOARD_WIDTH * BOARD_HEIGHT).fill("empty");
     const payoutLabel = stage.getChildByLabel("payoutLabel")! as Text;
     payoutLabel.text = "Payout: 0";
@@ -54,9 +56,13 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
                 const prevStep = walk[i - 1];
                 const curStep = walk[i];
 
-                setTexture(getSpriteAtTile(stage, prevStep.tile), emptyTexture);
                 board[prevStep.tile] = "empty";
-                await slide(stage, pSymbol, tileCenter(stage, prevStep.tile), curStep.tile, ms, {}, true);
+                let from = prevStep.tile;
+                for (const next of walkPath(walk.slice(0, i).map(step => step.tile), from, curStep.tile)) {
+                    setTexture(getSpriteAtTile(stage, from), emptyTexture);
+                    await slide(stage, pSymbol, tileCenter(stage, from), next, walkMs, { ease: "none" }, true);
+                    from = next;
+                }
                 board[curStep.tile] = pSymbol;
 
                 const particles = stage.getChildByLabel("board")!.getChildByLabel("particles")!;
@@ -68,6 +74,7 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
                 const updatedPayoutLabel = Number(curPayoutLabel.split(" ")[1]) + curStep.payout;
                 payoutLabel.text = "Payout: " + updatedPayoutLabel.toFixed(2);
             }
+            if (walk.length > 1) await sleep(prisonerDelay);
         }
         await sleep(ms);
 
@@ -92,6 +99,29 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
     await drawBoard(stage, board, ms);
 }
 
+function walkPath(visited: number[], from: number, to: number): number[] {
+    const isNeighbour = (a: number, b: number) =>
+        Math.abs(a - b) === BOARD_WIDTH ||
+        (Math.abs(a - b) === 1 && Math.floor(a / BOARD_WIDTH) === Math.floor(b / BOARD_WIDTH));
+
+    const nextTile = new Map<number, number>([[to, to]]);
+    const queue = [to];
+    for (const tile of queue) {
+        for (const neighbour of visited) {
+            if (nextTile.has(neighbour) || !isNeighbour(tile, neighbour)) continue;
+            nextTile.set(neighbour, tile);
+            queue.push(neighbour);
+        }
+    }
+
+    const path: number[] = [];
+    for (let tile = from; tile !== to;) {
+        tile = nextTile.get(tile)!;
+        path.push(tile);
+    }
+    return path;
+}
+
 async function drawBoard(stage: Container, board: SlotSymbol[], ms: number) {
     board.forEach((symbol, i) => {
         setTexture(getSpriteAtTile(stage, i), getSymbolTexture(symbol));
@@ -107,7 +137,7 @@ async function slide(stage: Container, symbol: SlotSymbol, from: { x: number, y:
     sprite.position.set(from.x, from.y);
     if (walking) {
         const dest = tileCenter(stage, to);
-        sprite.rotation = Math.atan2(dest.y - from.y, dest.x - from.x) + Math.PI / 2; // walk sprites face up
+        sprite.rotation = Math.atan2(dest.y - from.y, dest.x - from.x) + Math.PI / 2;
     }
     const boardContainer = stage.getChildByLabel("board")!;
     boardContainer.addChildAt(sprite, boardContainer.getChildIndex(boardContainer.getChildByLabel("particles")!)); 
