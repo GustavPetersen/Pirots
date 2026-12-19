@@ -6,6 +6,7 @@ import { CustomBounce } from "gsap/CustomBounce";
 import { BOARD_WIDTH, BOARD_HEIGHT, sleep, getSymbolTexture, PRISONERS, } from "../utils/constants";
 import { spawnTrail, trailColor } from "./effects/trail";
 import { particleColor, spawnBurst } from "./effects/particle";
+import { breakIn, lightsOut } from "./effects/intro";
 
 export async function renderSpin(stage: Container, spinResult: SpinResult) {
     const ms = 600;
@@ -19,7 +20,8 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
     let falls: Promise<void>[] = [];
     
 
-    await gsap.to(sprites, { alpha: 0, duration: ms / 1000 });
+    const boardContainer = stage.getChildByLabel("board")!;
+    await lightsOut(boardContainer, sprites);
 
     while (!spinResult.symbolReel.isEmpty()) {
         // Fill board
@@ -32,10 +34,13 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
             }
         });
         await Promise.all([...falls, ...refills]);
-        firstFill = false;
 
-        gsap.to(sprites, { alpha: 1, duration: ms / 1000 });
-        await drawBoard(stage, board, ms);
+        await drawBoard(stage, board, firstFill ? 0 : ms);
+        if (firstFill) {
+            const isPrisoner = (_: Sprite, i: number) => board[i].startsWith("p_");
+            await breakIn(boardContainer, sprites.filter(isPrisoner), sprites.filter((s, i) => !isPrisoner(s, i)));
+        }
+        firstFill = false;
 
         // Walk prisoners
         for (var _ = 0; _ < PRISONERS.length; _++) {

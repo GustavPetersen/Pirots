@@ -1,6 +1,7 @@
 import { Container, RenderLayer, Sprite } from "pixi.js";
 import gsap from "gsap";
 import { createSpotlights } from "./effects/spotlight";
+import { createDarkness } from "./effects/intro";
 
 type TileStyle = {
     texture: string;
@@ -68,7 +69,7 @@ export function createBoard(x: number, y: number, tileSize: number, gridSize: nu
         }
     }
 
-    board.addChild(middleTiles, symbolLayer, new Container({ label: "particles" }), edgeTiles, createSpotlights(gridSize * tileSize, tileSize));
+    board.addChild(middleTiles, symbolLayer, new Container({ label: "particles" }), edgeTiles, createDarkness(gridSize * tileSize), createSpotlights(gridSize * tileSize, tileSize));
     board.pivot.set((gridSize * tileSize) / 2, (gridSize * tileSize) / 2);
     board.position.set(x, y);
 
