@@ -7,11 +7,13 @@ import { BOARD_WIDTH, BOARD_HEIGHT, sleep, getSymbolTexture, PRISONERS, } from "
 import { spawnTrail, trailColor } from "./effects/trail";
 import { particleColor, spawnBurst } from "./effects/particle";
 import { breakIn, lightsOut } from "./effects/intro";
+import { DropShadowFilter } from "pixi-filters";
 
 export async function renderSpin(stage: Container, spinResult: SpinResult) {
     const ms = 600;
     const walkMs = 250;
     const prisonerDelay = 400;
+    const glowMs = 500;
     const board: SlotSymbol[] = new Array(BOARD_WIDTH * BOARD_HEIGHT).fill("empty");
     const payoutLabel = stage.getChildByLabel("payoutLabel")! as Text;
     payoutLabel.text = "Payout: 0";
@@ -52,6 +54,15 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
 
             const emptyTexture = getSymbolTexture("empty");
 
+            const particles = boardContainer.getChildByLabel("particles")!;
+            const shadows = new Map(walk.slice(1).map(step => {
+                const shadow = new DropShadowFilter({ color: particleColor(pSymbol), alpha: 0, blur: 4, offset: { x: 0, y: 4 } });
+                getSpriteAtTile(stage, step.tile).filters = [shadow];
+                gsap.to(shadow, { alpha: 1, duration: 0.4 });
+                return [step.tile, shadow] as const;
+            }));
+            if (walk.length > 1) await sleep(glowMs);
+
             for (var i = 1; i < walk.length; i++) {
                 const prevStep = walk[i - 1];
                 const curStep = walk[i];
@@ -64,8 +75,9 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
                     from = next;
                 }
                 board[curStep.tile] = pSymbol;
+                const collected = getSpriteAtTile(stage, curStep.tile);
+                gsap.to(shadows.get(curStep.tile)!, { alpha: 0, duration: 0.3, onComplete: () => { collected.filters = []; } });
 
-                const particles = stage.getChildByLabel("board")!.getChildByLabel("particles")!;
                 const diamond = getSymbolTexture(pSymbol.replace("p_", "d_") as SlotSymbol);
                 const { x, y } = tileCenter(stage, curStep.tile);
                 spawnBurst(particles, diamond, x, y, particleColor(pSymbol));
