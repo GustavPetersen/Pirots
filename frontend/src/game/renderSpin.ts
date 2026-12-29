@@ -11,7 +11,7 @@ import { DropShadowFilter } from "pixi-filters";
 
 export async function renderSpin(stage: Container, spinResult: SpinResult) {
     const ms = 600;
-    const walkMs = 250;
+    const walkMs = 180;
     const prisonerDelay = 400;
     const glowMs = 500;
     const board: SlotSymbol[] = new Array(BOARD_WIDTH * BOARD_HEIGHT).fill("empty");
@@ -21,7 +21,7 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
     const sprites = board.map((_, i) => getSpriteAtTile(stage, i));
     const dropHeight = (tileCenter(stage, BOARD_WIDTH).y - tileCenter(stage, 0).y) * BOARD_HEIGHT;
     let firstFill = true;
-    let falls: Promise<void>[] = [];
+    let falls: Promise<number>[] = [];
     
 
     const boardContainer = stage.getChildByLabel("board")!;
@@ -29,7 +29,7 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
 
     while (!spinResult.symbolReel.isEmpty()) {
         // Fill board
-        const refills: Promise<void>[] = [];
+        const refills: Promise<number>[] = [];
         board.forEach((symbol, i) => {
             if (symbol === "empty") {
                 board[i] = spinResult.symbolReel.popFront()!;
@@ -63,6 +63,7 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
             }));
             if (walk.length > 1) await sleep(glowMs);
 
+            let facing = 0;
             for (var i = 1; i < walk.length; i++) {
                 const prevStep = walk[i - 1];
                 const curStep = walk[i];
@@ -71,7 +72,7 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
                 let from = prevStep.tile;
                 for (const next of walkPath(walk.slice(0, i).map(step => step.tile), from, curStep.tile)) {
                     setTexture(getSpriteAtTile(stage, from), emptyTexture);
-                    await slide(stage, pSymbol, tileCenter(stage, from), next, walkMs, { ease: "none" }, true);
+                    facing = await slide(stage, pSymbol, tileCenter(stage, from), next, walkMs - TURN_MS, { ease: "power1.inOut" }, facing);
                     from = next;
                 }
                 board[curStep.tile] = pSymbol;
@@ -141,18 +142,21 @@ async function drawBoard(stage: Container, board: SlotSymbol[], ms: number) {
     await sleep(ms);
 }
 
-async function slide(stage: Container, symbol: SlotSymbol, from: { x: number, y: number }, to: number, ms: number, vars: gsap.TweenVars = {}, walking = false) {
+async function slide(stage: Container, symbol: SlotSymbol, from: { x: number, y: number }, to: number, ms: number, vars: gsap.TweenVars = {}, facing?: number): Promise<number> {
+    const walking = facing !== undefined;
     const target = getSpriteAtTile(stage, to);
     const sprite = new Sprite(walking ? Texture.from(`${symbol}_walk`) : getSymbolTexture(symbol));
     sprite.anchor.set(0.5);
     sprite.setSize(target.width, target.height);
     sprite.position.set(from.x, from.y);
+    const boardContainer = stage.getChildByLabel("board")!;
+    boardContainer.addChildAt(sprite, boardContainer.getChildIndex(boardContainer.getChildByLabel("particles")!));
     if (walking) {
         const dest = tileCenter(stage, to);
-        sprite.rotation = Math.atan2(dest.y - from.y, dest.x - from.x) + Math.PI / 2;
+        const turn = Math.atan2(dest.y - from.y, dest.x - from.x) + Math.PI / 2 - facing;
+        sprite.rotation = facing;
+        await gsap.to(sprite, { rotation: facing + Math.atan2(Math.sin(turn), Math.cos(turn)), duration: TURN_MS / 1000, ease: "power1.inOut" });
     }
-    const boardContainer = stage.getChildByLabel("board")!;
-    boardContainer.addChildAt(sprite, boardContainer.getChildIndex(boardContainer.getChildByLabel("particles")!)); 
     const color = trailColor(symbol);
     let last = { x: sprite.x, y: sprite.y };
 
@@ -169,7 +173,10 @@ async function slide(stage: Container, symbol: SlotSymbol, from: { x: number, y:
 
     setTexture(target, getSymbolTexture(symbol));
     sprite.destroy();
+    return sprite.rotation;
 }
+
+const TURN_MS = 20;
 
 gsap.registerPlugin(CustomEase, CustomBounce);
 CustomBounce.create("softBounce", { strength: 0.4 });
