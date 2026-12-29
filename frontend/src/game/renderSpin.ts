@@ -14,6 +14,7 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
     const walkMs = 180;
     const prisonerDelay = 400;
     const glowMs = 500;
+    const fallDelay = 250;
     const board: SlotSymbol[] = new Array(BOARD_WIDTH * BOARD_HEIGHT).fill("empty");
     const payoutLabel = stage.getChildByLabel("payoutLabel")! as Text;
     payoutLabel.text = "Payout: 0";
@@ -87,9 +88,9 @@ export async function renderSpin(stage: Container, spinResult: SpinResult) {
                 const updatedPayoutLabel = Number(curPayoutLabel.split(" ")[1]) + curStep.payout;
                 payoutLabel.text = "Payout: " + updatedPayoutLabel.toFixed(2);
             }
-            if (walk.length > 1) await sleep(prisonerDelay);
+            if (walk.length > 1 && _ < PRISONERS.length - 1) await sleep(prisonerDelay);
         }
-        await sleep(ms);
+        await sleep(fallDelay);
 
         // Push symbols down
         falls = [];
@@ -182,7 +183,7 @@ gsap.registerPlugin(CustomEase, CustomBounce);
 CustomBounce.create("softBounce", { strength: 0.4 });
 
 function dropVars(tile: number): gsap.TweenVars {
-    return { ease: "softBounce", delay: (tile % BOARD_WIDTH) * 0.05, duration: 0.9 };
+    return { ease: "softBounce", delay: (tile % BOARD_WIDTH) * 0.035, duration: 0.55 };
 }
 
 function setTexture(sprite: Sprite, texture: Texture) {
